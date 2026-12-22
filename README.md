@@ -24,6 +24,6 @@ Dự án **Mini HIS (Hospital Information System — Hệ thống quản lý ph�
 - [x] Giai đoạn 3: Frontend React + TypeScript + Nginx proxy
 - [x] Giai đoạn 4: Kubernetes Manifests & Troubleshooting
 - [x] Giai đoạn 5: Robot Framework API & RBAC Tests
-- [ ] Giai đoạn 6: Playwright E2E UI Tests (Page Object Model)
+- [x] Giai đoạn 6: Playwright E2E UI Tests (Page Object Model)
 - [ ] Giai đoạn 7: Jenkins CI/CD Pipeline & Auto-Rollback
 - [ ] Giai đoạn 8: Hoàn thiện tài liệu CV & Push GitHub
