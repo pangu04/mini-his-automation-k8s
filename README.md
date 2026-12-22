@@ -1,12 +1,23 @@
-# Mini HIS — QA Automation & DevOps Portfolio
+# Mini HIS — QA Automation & CI/CD Platform
 
-Dự án **Mini HIS (Hospital Information System — Hệ thống quản lý phòng khám nhỏ)** 3 tầng chuẩn enterprise, xây dựng trọn vẹn luồng **Phát triển → Kiểm thử tự động 3 tầng (Unit / API / E2E) → Container hóa → Triển khai Kubernetes → CI/CD Jenkins kèm Auto-Rollback**.
+![Java 17](https://img.shields.io/badge/Java-17-orange?logo=openjdk)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.5-6DB33F?logo=springboot)
+![React](https://img.shields.io/badge/React-18%20%2B%20TypeScript-61DAFB?logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Robot Framework](https://img.shields.io/badge/Robot%20Framework-7.1-000000?logo=robotframework)
+![Playwright](https://img.shields.io/badge/Playwright-1.49-2EAD33?logo=playwright)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-Docker%20Desktop-326CE5?logo=kubernetes)
+![Jenkins](https://img.shields.io/badge/Jenkins-CI%2FCD-D24939?logo=jenkins)
 
-## Kiến trúc tổng quan
+A 3-tier **Mini Hospital Information System (Mini HIS)** engineered with a full **3-layer automated testing pyramid** (Unit, API/RBAC, E2E UI), containerized with multi-stage Docker builds, deployed on **Kubernetes**, and delivered through a **Jenkins** Declarative Pipeline with automatic rollback.
+
+---
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    DEV["Git / GitHub"] --> JENKINS["Jenkins (Docker)\nDeclarative Pipeline"]
+    GIT["GitHub"] --> JENKINS["Jenkins (Docker)\nDeclarative Pipeline"]
     JENKINS -->|"1. Build + Unit Tests"| IMG["Docker Images\n(mini-his-backend,\nmini-his-frontend)"]
     JENKINS -->|"2. kubectl apply"| K8S["Kubernetes Cluster (namespace: mini-his)"]
 
@@ -29,118 +40,173 @@ flowchart LR
     PW -.->|"Fail -> Auto Rollback"| K8S
 ```
 
-## Công nghệ sử dụng
+---
 
-| Tầng | Công nghệ | Vai trò |
-|---|---|---|
-| **Backend** | Java 17, Spring Boot 3.3, Spring Security (JWT), JPA, PostgreSQL 16 | REST API, RBAC (`RECEPTIONIST`/`DOCTOR`), Validation, DataSeeder |
-| **Frontend** | React 18, TypeScript, Vite, Nginx | Giao diện y tế 3 màn hình + reverse proxy `/api` |
-| **Unit Tests** | JUnit 5, Mockito, MockMvc | 12 test kiểm tra logic nghiệp vụ, validation, 401/403 |
-| **API & BDD Tests** | Robot Framework (`RequestsLibrary`) | Kiểm thử keyword-driven CRUD, RBAC, state transition, teardown |
-| **E2E UI Tests** | Playwright (TypeScript, Page Object Model) | Kiểm thử giao diện liên vai trò, HTML/JUnit report, trace/screenshot |
-| **Orchestration** | Docker (multi-stage), Kubernetes (Docker Desktop) | Namespace, ConfigMap, Secret, PVC, Probes, Rolling Update/Rollback |
-| **CI/CD** | Jenkins (Docker + Declarative `Jenkinsfile`) | Build, Test, Deploy K8s, Publish Reports, Poll SCM, Auto-Rollback |
+## Key Features & Business Rules
 
-## Screenshots (Kết quả chạy thực tế)
+- **Stateless JWT Authentication & RBAC** (`BCrypt` password hashing, `401`/`403` JSON error responses)
+  - **`RECEPTIONIST`**: Manage patients (CRUD & search), schedule appointments, cancel `PENDING` appointments.
+  - **`DOCTOR`**: View patients and appointments, complete `PENDING` appointments with diagnosis notes, cancel `PENDING` appointments.
+- **Patient Management**: Auto-generated patient code (`BN0001`, ...), Vietnamese phone validation (`^0\d{8,10}$`), search by name/phone/code, deletion blocked (`409 Conflict`) when active `PENDING` appointments exist.
+- **Appointment Lifecycle**: Strict state transitions (`PENDING → COMPLETED` or `PENDING → CANCELLED`; invalid reverse transitions return `409 Conflict`), enforces target assignee holds `DOCTOR` role (`400 Bad Request`).
+- **Consistent Error Contract**: Centralized `@RestControllerAdvice` returning `{ timestamp, status, error, message }`.
+- **Idempotent Data Seeding**: Automatically initializes demo accounts and sample clinical records on an empty database.
 
-### 1. Giao diện Mini HIS (Đăng nhập & Phân quyền RBAC)
-| Màn hình đăng nhập | Giao diện Lễ tân (`RECEPTIONIST`) | Giao diện Bác sĩ (`DOCTOR`) |
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| **Backend** | Java 17, Spring Boot 3.3, Spring Security (JWT), Spring Data JPA, Bean Validation, Maven |
+| **Frontend** | React 18, TypeScript, Vite, Nginx (SPA fallback + `/api` reverse proxy) |
+| **Database** | PostgreSQL 16 (persisted via Kubernetes `PersistentVolumeClaim`) |
+| **Unit Testing** | JUnit 5, Mockito, Spring Boot `MockMvc` |
+| **API / Acceptance Testing** | Robot Framework 7.1, `RequestsLibrary` (keyword-driven with teardown) |
+| **E2E UI Testing** | Playwright 1.49 (TypeScript, Page Object Model, HTML & JUnit reporting, trace/video on failure) |
+| **Container & Orchestration** | Multi-stage Dockerfiles (non-root backend runtime), Kubernetes (`Namespace`, `ConfigMap`, `Secret`, `PVC`, probes, resource limits) |
+| **CI/CD** | Dockerized Jenkins LTS, Declarative `Jenkinsfile`, sibling Playwright runner, HTML/JUnit publishers, Poll SCM, automated `kubectl rollout undo` |
+
+---
+
+## Project Structure
+
+```text
+mini-his-automation-k8s/
+├── backend/                     # Spring Boot 3 REST API + multi-stage Dockerfile (deps -> test -> build -> runtime)
+│   └── src/
+│       ├── main/java/com/minihis/   # config, controller, dto, entity, exception, repository, security, service
+│       └── test/java/com/minihis/   # PatientServiceTest, AppointmentServiceTest, PatientControllerTest
+├── frontend/                    # React + TypeScript + Vite SPA + Nginx reverse proxy Dockerfile
+│   └── src/                     # api, components, pages (Login, Patients, Appointments), AuthContext
+├── k8s/                         # Ordered Kubernetes manifests (00-namespace .. 05-frontend) + TROUBLESHOOTING.md
+├── tests/
+│   ├── robot/                   # Keyword-driven API & RBAC test suites (resources/, tests/)
+│   └── playwright/              # E2E UI test suites using Page Object Model (pages/, tests/)
+├── jenkins/                     # Custom Jenkins Dockerfile, docker-compose.yml, kubeconfig helper, SETUP.md
+├── docs/screenshots/            # Verified runtime and reporting screenshots
+└── Jenkinsfile                  # End-to-end Declarative CI/CD pipeline
+```
+
+---
+
+## Test Strategy (3-Layer Pyramid)
+
+| Layer | Tool | Cases | What It Verifies | Latest Run |
+|---|---|---:|---|---|
+| **Unit** | JUnit 5, Mockito, MockMvc | 12 | Service logic without DB, state transitions, phone validation (`400`), auth (`401`), RBAC (`403`) | **12 / 12 Passed** |
+| **API / BDD** | Robot Framework (`RequestsLibrary`) | 15 | Health check, JWT login/security, full patient CRUD & search, cross-role appointment workflow, invalid transitions (`409`), automated cleanup | **15 / 15 Passed** |
+| **E2E UI** | Playwright (TypeScript, POM) | 7 | Route protection, role-based UI visibility, patient CRUD & validation modal, Receptionist-to-Doctor end-to-end flow | **7 / 7 Passed** |
+
+---
+
+## CI/CD Pipeline (Jenkins)
+
+Each run executes the following stages automatically via [Jenkinsfile](Jenkinsfile):
+
+1. **Checkout** — pulls source from `main` (configured with `pollSCM('H/5 * * * *')`, optional GitHub webhook via Smee.io).
+2. **Build & Unit Test (Parallel)** — builds `mini-his-backend` (executing all 12 Maven unit tests inside the multi-stage build) and `mini-his-frontend`.
+3. **Deploy to Kubernetes** — applies `k8s/` manifests and rolls out images tagged with `build-<BUILD_NUMBER>`.
+4. **Wait for Rollout & Healthcheck** — verifies rollout completion for `postgres`, `backend`, and `frontend`, then probes `/api/health` via a self-managed `kubectl port-forward`.
+5. **Robot Framework API Tests** — runs API/RBAC suites and exports `xunit.xml` + HTML report.
+6. **Playwright E2E UI Tests** — runs Chromium E2E tests in an isolated `mcr.microsoft.com/playwright:v1.49.1-noble` sibling container sharing the Jenkins network namespace.
+7. **Post Actions** — always archives and publishes JUnit XML + HTML reports; automatically triggers `kubectl rollout undo` on failure when `AUTO_ROLLBACK` is enabled.
+
+---
+
+## Screenshots
+
+### Application UI (Role-Based Views)
+
+| Login | Receptionist (`RECEPTIONIST`) | Doctor (`DOCTOR`) |
 |---|---|---|
 | ![Login](docs/screenshots/login.png) | ![Receptionist UI](docs/screenshots/ui-app-receptionist.png) | ![Doctor UI](docs/screenshots/ui-app-doctor.png) |
 
-### 2. Kubernetes Cluster (`mini-his` — 3/3 Pod `1/1 Running`, `0` Restarts)
+### Kubernetes Deployment (`namespace: mini-his`, `0` Restarts)
+
 ![Kubernetes Status](docs/screenshots/k8s-status.png)
 
-### 3. Robot Framework API & RBAC Report (15/15 Passed)
+### Robot Framework API & RBAC Report (`15/15 Passed`)
+
 ![Robot Framework Report](docs/screenshots/robot-report.png)
 
-### 4. Playwright E2E UI Report (7/7 Passed)
+### Playwright E2E UI Report (`7/7 Passed`)
+
 ![Playwright Report](docs/screenshots/playwright-report.png)
 
-### 5. Jenkins CI/CD Pipeline (`#5` All Green — 1m 7s)
+### Jenkins Pipeline Stages (`#5` All Green — `1m 7s`)
+
 ![Jenkins Pipeline Stages](docs/screenshots/jenkins-pipeline.png)
 
-## Tài khoản Demo (DataSeeder tự động tạo)
+---
 
-- **Lễ tân (`RECEPTIONIST`):** `receptionist` / `Recep@123` — quản lý bệnh nhân (CRUD), đặt lịch & hủy lịch.
-- **Bác sĩ (`DOCTOR`):** `doctor` / `Doctor@123` — xem bệnh nhân/lịch khám, hoàn thành khám kèm ghi chú & hủy lịch.
+## Getting Started
 
-## Test Pyramid (3 tầng kiểm thử)
+### Prerequisites
 
-1. **Unit Tests (12 cases):** `backend/src/test/java/com/minihis/` — chạy tự động ngay trong multi-stage Docker build (`mvn test`).
-2. **API & RBAC Tests (15 cases):** `tests/robot/tests/` (`01_auth_api.robot`, `02_patients_api.robot`, `03_appointments_api.robot`).
-3. **E2E UI Tests (7 cases):** `tests/playwright/tests/` (`auth.spec.ts`, `patients.spec.ts`, `appointments.spec.ts`).
+- **Docker Desktop** with **Kubernetes** enabled (`Settings → Kubernetes → Enable Kubernetes`)
+- **Python 3.11+** (to run Robot Framework locally)
+- **Node.js 20+** (to run Playwright locally)
 
-## Hướng dẫn chạy nhanh (Windows PowerShell)
+### 1. Build Images & Run Backend Unit Tests
 
-### 1. Build Backend (kèm chạy 12 Unit Tests) & Frontend
 ```powershell
 docker build -t mini-his-backend:local ./backend
 docker build -t mini-his-frontend:local ./frontend
 ```
 
-### 2. Triển khai lên Docker Desktop Kubernetes
-*(Yêu cầu bật **Docker Desktop → Settings → Kubernetes → Enable Kubernetes**)*
+### 2. Deploy to Kubernetes
+
 ```powershell
 kubectl apply -f k8s/
 kubectl rollout status deployment/postgres deployment/backend deployment/frontend -n mini-his
 kubectl get pods,svc,pvc -n mini-his
 ```
-Mở ứng dụng tại: `http://localhost:30080`
 
-> **Lưu ý cho Docker Desktop bản mới (chế độ `kind` / `desktop-control-plane`):** nếu trình duyệt báo `ERR_CONNECTION_REFUSED` ở cổng `30080`, mở 1 cửa sổ PowerShell riêng chạy:
+Open `http://localhost:30080` in your browser.
+
+> **Note (Docker Desktop kind-based Kubernetes):** If `localhost:30080` returns `ERR_CONNECTION_REFUSED`, forward the service port in a separate terminal:
 > ```powershell
 > kubectl port-forward svc/frontend-service 30080:80 -n mini-his
 > ```
-> *(Jenkins pipeline đã tự quản lý `port-forward` nội bộ nên không cần mở thủ công khi chạy CI/CD.)*
+> The Jenkins pipeline manages its own internal `port-forward` automatically and does not require this step.
 
-Xem bài tập scale, rolling update, rollback & 3 lỗi kinh điển tại: [k8s/TROUBLESHOOTING.md](k8s/TROUBLESHOOTING.md)
+Operational commands for scaling, rolling updates, rollback, and diagnosing `ImagePullBackOff`, `CrashLoopBackOff`, and failing readiness probes are documented in [k8s/TROUBLESHOOTING.md](k8s/TROUBLESHOOTING.md).
 
-### 3. Chạy Robot Framework API Tests
+### 3. Run Robot Framework API Tests
+
 ```powershell
 python -m pip install -r tests/robot/requirements.txt
 robot --variable BASE_URL:http://localhost:30080/api --outputdir reports/robot tests/robot/tests
 ```
-Mở báo cáo: `reports/robot/report.html`
 
-### 4. Chạy Playwright E2E UI Tests
+### 4. Run Playwright E2E UI Tests
+
 ```powershell
 cd tests/playwright
 npm install
 npx playwright install chromium
 $env:BASE_URL="http://localhost:30080"
 npx playwright test
+npx playwright show-report
 ```
-Mở báo cáo: `npx playwright show-report`
 
-### 5. Khởi chạy Jenkins CI/CD Pipeline
-Xem hướng dẫn chi tiết tại: [jenkins/SETUP.md](jenkins/SETUP.md)
+### 5. Launch Jenkins CI/CD
+
 ```powershell
 .\jenkins\prepare-kubeconfig.ps1
 docker compose -f jenkins/docker-compose.yml up -d --build
 ```
-Mở Jenkins tại: `http://localhost:8090`
 
-### 6. Push lên GitHub
-```powershell
-git remote add origin https://github.com/<username>/<repo>.git
-git push -u origin main
-```
+Access Jenkins at `http://localhost:8090`. Full setup and webhook instructions are available in [jenkins/SETUP.md](jenkins/SETUP.md).
 
-## Gợi ý Bullet Points đưa vào CV
+---
 
-- Built a 3-tier **Mini Hospital Information System (Mini HIS)** using **Java 17 (Spring Boot 3, JWT/RBAC)**, **React (TypeScript, Nginx)**, and **PostgreSQL**, containerized with multi-stage **Dockerfiles** (non-root runtime).
-- Implemented a **3-layer Test Pyramid**: **12 JUnit 5/Mockito/MockMvc** backend unit tests, **Robot Framework** keyword-driven API/RBAC acceptance suites with automated teardown, and **Playwright (TypeScript)** E2E UI suites using the **Page Object Model**.
-- Deployed the application on **Kubernetes** with `Namespace`, `ConfigMap`, `Secret`, `PVC`, `startup/readiness/liveness` probes, resource limits, rolling updates, and rollback procedures.
-- Automated the end-to-end **CI/CD pipeline** in **Jenkins** (Declarative `Jenkinsfile`, Dockerized setup, Poll SCM, sibling Playwright runner, HTML/JUnit reporting, and automatic `kubectl rollout undo` on test failure).
+## Demo Accounts
 
-## Tiến độ triển khai
+| Role | Username | Password | Permissions |
+|---|---|---|---|
+| `RECEPTIONIST` | `receptionist` | `Recep@123` | Patient CRUD & search, book/cancel appointments |
+| `DOCTOR` | `doctor` | `Doctor@123` | View patients & appointments, complete/cancel appointments |
 
-- [x] Giai đoạn 1: Khởi tạo Git & khung dự án
-- [x] Giai đoạn 2: Backend Spring Boot 3 + JWT + RBAC + Unit Tests
-- [x] Giai đoạn 3: Frontend React + TypeScript + Nginx proxy
-- [x] Giai đoạn 4: Kubernetes Manifests & Troubleshooting
-- [x] Giai đoạn 5: Robot Framework API & RBAC Tests
-- [x] Giai đoạn 6: Playwright E2E UI Tests (Page Object Model)
-- [x] Giai đoạn 7: Jenkins CI/CD Pipeline & Auto-Rollback
-- [x] Giai đoạn 8: Hoàn thiện tài liệu CV & sẵn sàng push GitHub
+> **Security Note:** Values in `k8s/02-secret.yaml`, default JWT keys, and running Jenkins as `root` for local Docker socket access are intended strictly for local demonstration. Production deployments should use external secret management (e.g., Vault, Sealed Secrets) and dedicated non-root CI agents.
