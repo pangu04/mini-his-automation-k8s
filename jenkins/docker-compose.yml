@@ -1,0 +1,25 @@
+services:
+  jenkins:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mini-his-jenkins:local
+    container_name: mini-his-jenkins
+    restart: unless-stopped
+    # Lưu ý: chạy root chỉ dùng cho môi trường học tập local trên Docker Desktop Windows
+    # để tránh lỗi quyền truy cập /var/run/docker.sock và đọc kubeconfig mount vào.
+    user: root
+    ports:
+      - "8090:8080"
+      - "50000:50000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - JAVA_OPTS=-Dhudson.model.DirectoryBrowserSupport.CSP=
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./kubeconfig.jenkins:/root/.kube/config:ro
+
+volumes:
+  jenkins_home:
