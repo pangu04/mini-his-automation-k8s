@@ -1,0 +1,26 @@
+# Chuẩn hóa line ending về LF cho các file chạy trong container Linux
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.robot text eol=lf
+*.resource text eol=lf
+Dockerfile text eol=lf
+Dockerfile.* text eol=lf
+Jenkinsfile text eol=lf
+nginx.conf text eol=lf
+
+# Giữ CRLF cho script Windows nếu có
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# File nhị phân không tự chuyển line ending
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary

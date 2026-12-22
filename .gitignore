@@ -1,0 +1,39 @@
+# Java / Maven
+backend/target/
+*.class
+*.jar
+*.war
+*.log
+
+# Node / Frontend / Playwright
+frontend/node_modules/
+frontend/dist/
+tests/playwright/node_modules/
+tests/playwright/playwright-report/
+tests/playwright/test-results/
+tests/playwright/blob-report/
+
+# Python / Robot Framework
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+reports/
+tests/robot/output.xml
+tests/robot/log.html
+tests/robot/report.html
+
+# Environment & Local Secrets
+.env
+.env.*
+!.env.example
+*.local
+kubeconfig.jenkins
+jenkins/kubeconfig*
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
