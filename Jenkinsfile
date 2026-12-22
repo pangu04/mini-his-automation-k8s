@@ -14,7 +14,7 @@ pipeline {
     }
 
     parameters {
-        string(name: 'BASE_URL', defaultValue: 'http://host.docker.internal:30080', description: 'URL ứng dụng Mini HIS truy cập từ Jenkins')
+        string(name: 'BASE_URL', defaultValue: 'http://127.0.0.1:18080', description: 'URL nội bộ khi pipeline tự mở kubectl port-forward')
         string(name: 'IMAGE_TAG', defaultValue: '', description: 'Để trống sẽ tự dùng BUILD_NUMBER')
         booleanParam(name: 'RUN_ROBOT', defaultValue: true, description: 'Chạy bộ API/RBAC test bằng Robot Framework')
         booleanParam(name: 'RUN_PLAYWRIGHT', defaultValue: true, description: 'Chạy bộ E2E UI test bằng Playwright')
@@ -81,15 +81,21 @@ pipeline {
                     kubectl rollout status deployment/frontend -n ${KUBE_NAMESPACE} --timeout=120s
                     kubectl get pods,svc -n ${KUBE_NAMESPACE}
 
-                    echo "Probing ${params.BASE_URL}/api/health ..."
+                    # Tự mở port-forward nội bộ (không phụ thuộc terminal ngoài Windows)
+                    kubectl port-forward svc/frontend-service 18080:80 -n ${KUBE_NAMESPACE} >/tmp/pf-health.log 2>&1 &
+                    PF_PID=\$!
+                    trap 'kill \$PF_PID >/dev/null 2>&1 || true' EXIT
+
+                    echo "Probing http://127.0.0.1:18080/api/health ..."
                     for i in \$(seq 1 15); do
-                        if curl -fsS "${params.BASE_URL}/api/health" | grep -q '"status":"UP"'; then
+                        if curl -fsS "http://127.0.0.1:18080/api/health" | grep -q '"status":"UP"'; then
                             echo "Backend healthcheck PASSED!"
                             exit 0
                         fi
                         sleep 2
                     done
                     echo "Backend healthcheck FAILED!"
+                    cat /tmp/pf-health.log || true
                     exit 1
                 """
             }
@@ -103,8 +109,14 @@ pipeline {
                 sh """
                     rm -rf reports/robot
                     mkdir -p reports/robot
+
+                    kubectl port-forward svc/frontend-service 18080:80 -n ${KUBE_NAMESPACE} >/tmp/pf-robot.log 2>&1 &
+                    PF_PID=\$!
+                    trap 'kill \$PF_PID >/dev/null 2>&1 || true' EXIT
+                    sleep 2
+
                     robot \
-                        --variable BASE_URL:${params.BASE_URL}/api \
+                        --variable BASE_URL:http://127.0.0.1:18080/api \
                         --outputdir reports/robot \
                         --xunit xunit.xml \
                         tests/robot/tests
@@ -117,18 +129,24 @@ pipeline {
                 expression { return params.RUN_PLAYWRIGHT }
             }
             steps {
-                // Dùng docker create + docker cp thay vì bind mount để chạy ổn định trên cả Windows/Mac/Linux
+                // Dùng docker create + docker cp và chia sẻ network với Jenkins container
+                // để chạy ổn định trên cả Windows/Mac/Linux mà không cần port-forward thủ công
                 sh """
                     rm -rf reports/playwright
                     mkdir -p reports/playwright
+
+                    kubectl port-forward svc/frontend-service 18080:80 -n ${KUBE_NAMESPACE} >/tmp/pf-pw.log 2>&1 &
+                    PF_PID=\$!
+                    trap 'kill \$PF_PID >/dev/null 2>&1 || true' EXIT
+                    sleep 2
 
                     CID="pw-minihis-${env.BUILD_NUMBER}"
                     docker rm -f "\$CID" >/dev/null 2>&1 || true
 
                     docker create --name "\$CID" \
-                        --add-host=host.docker.internal:host-gateway \
+                        --network container:mini-his-jenkins \
                         -e CI=true \
-                        -e BASE_URL="${params.BASE_URL}" \
+                        -e BASE_URL="http://127.0.0.1:18080" \
                         -w /work \
                         ${PLAYWRIGHT_IMAGE} \
                         sh -c "npm install --no-audit --no-fund && npx playwright test"
