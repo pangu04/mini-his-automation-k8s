@@ -41,6 +41,25 @@ flowchart LR
 | **Orchestration** | Docker (multi-stage), Kubernetes (Docker Desktop) | Namespace, ConfigMap, Secret, PVC, Probes, Rolling Update/Rollback |
 | **CI/CD** | Jenkins (Docker + Declarative `Jenkinsfile`) | Build, Test, Deploy K8s, Publish Reports, Poll SCM, Auto-Rollback |
 
+## Screenshots (Kết quả chạy thực tế)
+
+### 1. Giao diện Mini HIS (Đăng nhập & Phân quyền RBAC)
+| Màn hình đăng nhập | Giao diện Lễ tân (`RECEPTIONIST`) | Giao diện Bác sĩ (`DOCTOR`) |
+|---|---|---|
+| ![Login](docs/screenshots/login.png) | ![Receptionist UI](docs/screenshots/ui-app-receptionist.png) | ![Doctor UI](docs/screenshots/ui-app-doctor.png) |
+
+### 2. Kubernetes Cluster (`mini-his` — 3/3 Pod `1/1 Running`, `0` Restarts)
+![Kubernetes Status](docs/screenshots/k8s-status.png)
+
+### 3. Robot Framework API & RBAC Report (15/15 Passed)
+![Robot Framework Report](docs/screenshots/robot-report.png)
+
+### 4. Playwright E2E UI Report (7/7 Passed)
+![Playwright Report](docs/screenshots/playwright-report.png)
+
+### 5. Jenkins CI/CD Pipeline (`#5` All Green — 1m 7s)
+![Jenkins Pipeline Stages](docs/screenshots/jenkins-pipeline.png)
+
 ## Tài khoản Demo (DataSeeder tự động tạo)
 
 - **Lễ tân (`RECEPTIONIST`):** `receptionist` / `Recep@123` — quản lý bệnh nhân (CRUD), đặt lịch & hủy lịch.
@@ -68,6 +87,12 @@ kubectl rollout status deployment/postgres deployment/backend deployment/fronten
 kubectl get pods,svc,pvc -n mini-his
 ```
 Mở ứng dụng tại: `http://localhost:30080`
+
+> **Lưu ý cho Docker Desktop bản mới (chế độ `kind` / `desktop-control-plane`):** nếu trình duyệt báo `ERR_CONNECTION_REFUSED` ở cổng `30080`, mở 1 cửa sổ PowerShell riêng chạy:
+> ```powershell
+> kubectl port-forward svc/frontend-service 30080:80 -n mini-his
+> ```
+> *(Jenkins pipeline đã tự quản lý `port-forward` nội bộ nên không cần mở thủ công khi chạy CI/CD.)*
 
 Xem bài tập scale, rolling update, rollback & 3 lỗi kinh điển tại: [k8s/TROUBLESHOOTING.md](k8s/TROUBLESHOOTING.md)
 
